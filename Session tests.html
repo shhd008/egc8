@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Soft Skills Journey – All Weeks</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;600;700&display=swap');
+  :root{
+    --bg1:#07361f;
+    --bg2:#14683c;
+    --glass: rgba(255,255,255,0.06);
+    --glass-2: rgba(255,255,255,0.03);
+    --accent: #29a06a;
+    --accent-dark: #0b6b3f;
+    --text-on: #eaf8ee;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:'Cairo',sans-serif;
+    background:linear-gradient(135deg,var(--bg1) 0%, var(--bg2) 100%);
+    color:var(--text-on);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  .page{
+    max-width:920px;margin:60px auto;padding:28px;
+    background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));
+    border-radius:18px;
+    box-shadow:0 14px 50px rgba(0,0,0,0.4);
+    border:1px solid rgba(255,255,255,0.04);
+  }
+  h1{text-align:center;font-size:20px;margin:0 0 18px}
+  label{display:block;margin-bottom:8px;font-weight:600}
+  input,textarea,select{
+    width:100%;padding:12px 14px;border-radius:12px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+    border:1px solid rgba(255,255,255,0.08);
+    color:var(--text-on);font-size:15px;outline:none
+  }
+  textarea{min-height:100px;resize:vertical}
+  button{
+    width:100%;padding:14px;border-radius:12px;border:none;
+    background:linear-gradient(180deg,var(--accent),var(--accent-dark));
+    color:#fff;font-weight:700;font-size:16px;cursor:pointer;margin-top:12px
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  #timer{
+    position:fixed;top:18px;left:18px;background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.09);padding:10px 14px;border-radius:14px;
+    font-weight:700;color:var(--text-on);z-index:90;display:none;min-width:120px;text-align:center
+  }
+  .question{margin-bottom:16px}
+  .question .options label{display:block;padding:8px 10px;background:rgba(255,255,255,0.03);
+    margin-bottom:6px;border-radius:10px;cursor:pointer;font-weight:600}
+  .overlay{
+    position:fixed;inset:0;background:rgba(2,20,8,0.56);display:none;align-items:center;justify-content:center;
+    z-index:100;backdrop-filter:blur(6px)
+  }
+  .lockedCard{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border-radius:16px;padding:22px 26px;text-align:center;border:1px solid rgba(255,255,255,0.06);color:var(--text-on)}
+  .small{font-size:13px;color:rgba(234,248,238,0.85);margin-top:6px}
+  @media (max-width:640px){
+    .page{margin:80px 12px;padding:18px}
+    #timer{left:12px;top:12px;padding:8px 10px}
+  }
+</style>
+</head>
+<body>
+
+<div id="timer">الوقت المتبقي: 15:00</div>
+
+<main class="page" id="startPage" aria-live="polite">
+  <h1>Soft Skills Journey – EGC</h1>
+  <div class="field"><label>الإيميل:</label><input id="email" type="email" autocomplete="email"></div>
+  <div class="field"><label>رقم الواتساب:</label><input id="whatsapp" type="text" inputmode="tel" autocomplete="tel" placeholder="مثال: 010xxxxxxxx"></div>
+  <div class="field"><label>الاسم:</label><input id="name" type="text" autocomplete="name"></div>
+  <div class="field"><label>الكود (أدخل كود الأسبوع):</label><input id="code" type="text" inputmode="numeric" placeholder=""></div>
+  
+  <button id="startBtn" disabled>بدء الاختبار</button>
+</main>
+
+<section class="page" id="testPage" style="display:none;max-height:calc(100vh - 140px);overflow:auto;">
+  <h1 id="weekTitle">عنوان الأسبوع</h1>
+  <div id="questionsContainer"></div>
+  <div class="small" id="scorePreview" style="display:none;margin-top:6px"></div>
+  <button id="submitBtn" disabled>إرسال النتائج عبر واتساب</button>
+</section>
+
+<div class="overlay" id="lockedOverlay" aria-hidden="true">
+  <div class="lockedCard">
+    <div style="font-size:20px;font-weight:700">انتهى الوقت</div>
+    <div class="small">تم قفل الاختبار تلقائيًا بعد انتهاء الوقت.</div>
+  </div>
+</div>
+
+<script>
+/* ====== إعدادات ====== */
+const SUPPORT_WHATSAPP = "201505997273"; // رقم الدعم لتُرسل إليه الرسائل (عدل لو عايز)
+const TIMER_DURATION = 900; // 15 دقيقة = 900 ثانية
+
+const weekCodes = {
+  "8856":"week1",
+  "2138":"week2",
+  "9764":"week3",
+  "7965":"week4",
+  "5849":"week5",
+  "6481":"week6",
+  "3896":"week7",
+  "0646":"week8"
+};
+
+const weekTitles = {
+  week1:"الأسبوع 1 — اكتشاف الذات وبناء الهوية",
+  week2:"الأسبوع 2 — قوة التفكير الإيجابي",
+  week3:"الأسبوع 3 — الذكاء العاطفي وإدارة الضغوط",
+  week4:"الأسبوع 4 — إدارة الوقت وصناعة الأولويات",
+  week5:"الأسبوع 5 — مهارات التفكير وحل المشكلات",
+  week6:"الأسبوع 6 — التواصل وبناء العلاقات",
+  week7:"الأسبوع 7 — العمل الجماعي والقيادة",
+  week8:"الأسبوع 8 — التخطيط للمستقبل وتحقيق الأهداف"
+};
+
+/* ====== كل الأسئلة: لكل أسبوع 8 اختيارى + 2 مقالى ======
+   كل عنصر داخل choices: { q: "السؤال", opts: [...], correct: indexOfCorrect (0-based) }
+   essays: array of 2 الأسئلة المقالية
+*/
+const allQuestions = {
+  week1: { // اكتشاف الذات وبناء الهوية
+    choices: [
+      {q: "ما المقصود باكتشاف الذات؟", opts: ["معرفة مهارات الآخرين", "فهم نقاط القوة والضعف الخاصة بي", "معرفة أهداف الشركة", "مقارنة نفسي بالآخرين"], correct: 1},
+      {q: "أي مما يلي يُعتبر من نقاط القوة؟", opts: ["التسرع", "الصبر", "التردد", "الكسل"], correct: 1},
+      {q: "كيف يمكن تحديد القيم الشخصية؟", opts: ["عن طريق معرفة ما يهمني في الحياة", "من خلال تقليد الآخرين", "من خلال الوظيفة فقط", "بالصدفة"], correct: 0},
+      {q: "من علامات الوعي الذاتي:", opts: ["تجاهل المشاعر", "لوم الآخرين دائمًا", "فهم مشاعري وردودي", "عدم التفكير قبل التصرف"], correct: 2},
+      {q: "ما العلاقة بين الثقة بالنفس واكتشاف الذات؟", opts: ["لا علاقة", "الثقة بالنفس نتيجة لفهم الذات", "الثقة تمنع الاكتشاف", "الثقة بالنفس هي عيب"], correct: 1},
+      {q: "متى أحتاج لمراجعة هويتي؟", opts: ["عند الشعور بالملل", "عند وجود تغيّرات في حياتي", "بعد الفشل فقط", "لا داعي للمراجعة"], correct: 1},
+      {q: "معرفة نقاط الضعف تساعد على:", opts: ["تجنب التطوير", "تحسين الأداء الشخصي", "زيادة الإحباط", "تبرير الأخطاء"], correct: 1},
+      {q: "ما أول خطوة في بناء الهوية؟", opts: ["مقارنة نفسي بالآخرين", "معرفة ذاتي بصدق", "تجاهل مشاعري", "التركيز على نقاط ضعف الآخرين"], correct: 1}
+    ],
+    essays: [
+      "صف نفسك بثلاث كلمات تُمثل هويتك الشخصية.",
+      "كيف يمكن لاكتشاف الذات أن يغير طريقة تفكيرك وحياتك؟"
+    ]
+  },
+
+  week2: { // قوة التفكير الإيجابي
+    choices: [
+      {q: "التفكير الإيجابي يعني:", opts: ["تجاهل المشاكل", "رؤية الجانب المشرق في المواقف", "المبالغة في السعادة", "تجنب التحديات"], correct: 1},
+      {q: "من نتائج التفكير السلبي:", opts: ["زيادة الإنتاجية", "الإحباط والتوتر", "تحسين العلاقات", "النجاح المستمر"], correct: 1},
+      {q: "أي جملة تعبر عن تفكير إيجابي؟", opts: ["أنا فاشل ولن أنجح", "هتعلم من الغلط ده وأجرب تاني", "مش فارق معايا", "كل الناس أحسن مني"], correct: 1},
+      {q: "كيف يمكننا تطوير التفكير الإيجابي؟", opts: ["بقراءة كتب عن النجاح", "بالتركيز على الفشل", "بالانعزال عن الآخرين", "بتجنب التغيير"], correct: 0},
+      {q: "ما دور الامتنان في التفكير الإيجابي؟", opts: ["لا تأثير له", "يساعد على رؤية النعم وتقديرها", "يزيد الضغط", "يمنع الطموح"], correct: 1},
+      {q: "الشخص الإيجابي عادةً:", opts: ["يتذمر باستمرار", "يرى الحلول بدل المشاكل", "يلوم الآخرين", "يخاف من التحديات"], correct: 1},
+      {q: "ما الفرق بين التفاؤل والخيال؟", opts: ["لا فرق", "التفاؤل مرتبط بالواقع", "الخيال أكثر منطقية", "التفاؤل دائمًا خطأ"], correct: 1},
+      {q: "التفكير الإيجابي يساعد على:", opts: ["بناء الثقة بالنفس", "فقدان الأمل", "زيادة التردد", "تقليل النجاح"], correct: 0}
+    ],
+    essays: [
+      "احكي عن موقف حولت فيه تفكيرك من سلبي لإيجابي.",
+      "ما الخطوات اليومية التي تتبعها للحفاظ على طاقتك الإيجابية؟"
+    ]
+  },
+
+  week3: { // الذكاء العاطفي وإدارة الضغوط
+    choices: [
+      {q: "الذكاء العاطفي هو:", opts: ["تجاهل العواطف", "فهم وإدارة المشاعر", "قمع المشاعر", "التظاهر بالسعادة"], correct: 1},
+      {q: "أحد مكونات الذكاء العاطفي:", opts: ["سرعة الغضب", "التعاطف مع الآخرين", "التردد", "السلبية"], correct: 1},
+      {q: "إدارة الضغوط تعني:", opts: ["الهروب من المشكلات", "التعامل بوعي مع التوتر", "كبت المشاعر", "الانفعال الزائد"], correct: 1},
+      {q: "من طرق تهدئة التوتر:", opts: ["التنفس العميق", "التفكير في الفشل", "العزلة التامة", "السهر الطويل"], correct: 0},
+      {q: "الشخص الذكي عاطفياً:", opts: ["يتفاعل بهدوء", "ينفعل سريعًا", "يلوم الآخرين دائمًا", "لا يهتم بمشاعر أحد"], correct: 0},
+      {q: "من علامات الذكاء العاطفي:", opts: ["السيطرة على الغضب", "التجاهل", "الانتقام", "الكتمان الدائم"], correct: 0},
+      {q: "التعامل الجيد مع التوتر يساعد على:", opts: ["ضعف التركيز", "زيادة الكفاءة", "تقليل الثقة بالنفس", "العصبية"], correct: 1},
+      {q: "أفضل طريقة للتعامل مع ضغط الامتحانات:", opts: ["التسويف", "التنظيم والراحة", "السهر الدائم", "الغضب"], correct: 1}
+    ],
+    essays: [
+      "كيف تتعامل مع المواقف التي تسبب لك ضغطًا نفسيًا؟",
+      "اذكر موقفًا استخدمت فيه ذكاءك العاطفي لحل مشكلة."
+    ]
+  },
+
+  week4: { // إدارة الوقت وصناعة الأولويات
+    choices: [
+      {q: "ما الهدف من إدارة الوقت؟", opts: ["زيادة الضغط", "تحقيق التوازن بين المهام والحياة", "تقليل الإنتاجية", "العمل المستمر دون راحة"], correct: 1},
+      {q: "من أدوات إدارة الوقت:", opts: ["التسويف", "الجدول اليومي", "كثرة الاجتماعات", "التفكير فقط"], correct: 1},
+      {q: "من علامات ضعف إدارة الوقت:", opts: ["إنجاز المهام قبل موعدها", "التأجيل المتكرر", "تحديد الأولويات", "التركيز العالي"], correct: 1},
+      {q: "تحديد الأولويات يعني:", opts: ["تنفيذ أي مهمة عشوائيًا", "معرفة الأهم وتنفيذه أولًا", "تجاهل الصعب", "الراحة قبل العمل"], correct: 1},
+      {q: "قانون باريتو 80/20 يعني:", opts: ["20٪ من الجهد تحقق 80٪ من النتائج", "كل المهام متساوية", "يجب العمل 80 ساعة", "لا فائدة من التخطيط"], correct: 0},
+      {q: "من أسباب ضياع الوقت:", opts: ["استخدام الهاتف دون هدف", "الالتزام بالخطط", "تحديد المواعيد", "النوم الكافي"], correct: 0},
+      {q: "من فوائد تنظيم الوقت:", opts: ["تقليل التوتر وزيادة الإنتاجية", "زيادة الفوضى", "فقدان التركيز", "تأجيل المهام"], correct: 0},
+      {q: "من أهم مهارات إدارة الوقت:", opts: ["الرفض اللطيف للمهام غير الضرورية", "قول نعم دائمًا", "العمل بلا خطة", "التفكير فقط دون تنفيذ"], correct: 0}
+    ],
+    essays: [
+      "احكي عن يوم نجحت فيه في إدارة وقتك بشكل فعّال، كيف فعلت ذلك؟",
+      "ما الأدوات أو العادات التي ساعدتك على ترتيب أولوياتك اليومية؟"
+    ]
+  },
+
+  week5: { // مهارات التفكير وحل المشكلات
+    choices: [
+      {q: "التفكير النقدي يعني:", opts: ["رفض كل شيء", "تحليل المعلومات واتخاذ القرار", "التقليد", "تجاهل الآراء"], correct: 1},
+      {q: "التفكير الإبداعي يساعد على:", opts: ["إيجاد حلول جديدة", "زيادة التوتر", "إضاعة الوقت", "التكرار"], correct: 0},
+      {q: "من خطوات حل المشكلات:", opts: ["تجاهل السبب", "تحديد المشكلة بدقة", "القفز للحلول فورًا", "اللوم"], correct: 1},
+      {q: "من أمثلة التفكير السلبي في مواجهة المشكلات:", opts: ["أنا مش قادر أعمل حاجة", "هجرب طريقة تانية", "خلينا نحسبها بهدوء", "خلينا نسمع رأي الفريق"], correct: 0},
+      {q: "التفكير المنطقي يعتمد على:", opts: ["العواطف فقط", "الحقائق والأدلة", "الآراء الشخصية", "الحدس"], correct: 1},
+      {q: "التفكير الجماعي مفيد لأنه:", opts: ["يقلل من وجهات النظر", "يخلق حلول متنوعة", "يسبب الخلاف دائمًا", "يمنع الإبداع"], correct: 1},
+      {q: "الشخص المبدع:", opts: ["يخاف من الفشل", "يجرب أفكار جديدة", "يكرر الطرق القديمة", "يرفض التغيير"], correct: 1},
+      {q: "حل المشكلات الفعّال يعتمد على:", opts: ["الصبر والتحليل", "السرعة فقط", "الحظ", "تجاهل النتائج"], correct: 0}
+    ],
+    essays: [
+      "اذكر مشكلة واجهتك، وكيف تعاملت معها بخطوات عملية.",
+      "ما الفرق بين التفكير النقدي والإبداعي في رأيك؟"
+    ]
+  },
+
+  week6: { // التواصل وبناء العلاقات
+    choices: [
+      {q: "التواصل الفعّال يعني:", opts: ["التحدث فقط", "الفهم المتبادل بين الأطراف", "الجدال المستمر", "الكلام دون هدف"], correct: 1},
+      {q: "أهم مهارة في التواصل:", opts: ["الاستماع الجيد", "المقاطعة", "رفع الصوت", "تجاهل الآخرين"], correct: 0},
+      {q: "التواصل غير اللفظي يشمل:", opts: ["الكتابة فقط", "تعبيرات الوجه ولغة الجسد", "التفكير الداخلي", "الرسائل الإلكترونية"], correct: 1},
+      {q: "من عوائق التواصل:", opts: ["الصراحة المحترمة", "سوء الفهم والافتراضات", "التفاعل الإيجابي", "الاهتمام بالآخر"], correct: 1},
+      {q: "التواصل الفعّال في الفريق يعتمد على:", opts: ["التعاون والاحترام", "السيطرة الفردية", "الكتمان", "الجدال"], correct: 0},
+      {q: "الشخص الناجح في التواصل:", opts: ["يعبر عن رأيه بوضوح واحترام", "يفرض رأيه دائمًا", "يتجاهل ردود الآخرين", "يلتزم الصمت تمامًا"], correct: 0},
+      {q: "عند حدوث سوء تفاهم، الأفضل:", opts: ["التوضيح بهدوء", "الغضب", "الانسحاب فورًا", "التجاهل"], correct: 0},
+      {q: "بناء العلاقات يحتاج إلى:", opts: ["الاحترام والثقة المتبادلة", "المصلحة فقط", "النفاق", "السيطرة"], correct: 0}
+    ],
+    essays: [
+      "احكي عن موقف نجحت فيه في التواصل مع شخص كان مختلفًا عنك.",
+      "ما المهارة التي ترى أنها الأهم لبناء علاقات قوية ولماذا؟"
+    ]
+  },
+
+  week7: { // العمل الجماعي والقيادة
+    choices: [
+      {q: "العمل الجماعي يعني:", opts: ["تنفيذ المهام بشكل فردي", "التعاون لتحقيق هدف مشترك", "المنافسة داخل الفريق", "تجنب الآخرين"], correct: 1},
+      {q: "القائد الحقيقي:", opts: ["يفرض رأيه دائمًا", "يستمع للفريق ويحفزه", "يتجاهل الفريق", "يعمل وحده"], correct: 1},
+      {q: "من فوائد العمل الجماعي:", opts: ["تقليل الإبداع", "تبادل الخبرات", "زيادة الصراعات", "ضعف النتائج"], correct: 1},
+      {q: "أهم عنصر لنجاح الفريق:", opts: ["التواصل والثقة", "الأنانية", "الصمت", "السرية"], correct: 0},
+      {q: "القائد الجيد يتعامل مع الخطأ:", opts: ["بالعقاب فقط", "بالتوجيه والتعلم", "بالتجاهل", "بالصراخ"], correct: 1},
+      {q: "روح الفريق تعني:", opts: ["كل فرد يعمل لنفسه", "التعاون والمشاركة", "المنافسة الشديدة", "عدم الالتزام"], correct: 1},
+      {q: "القيادة لا تعني:", opts: ["المسؤولية", "السيطرة المطلقة", "القدوة", "التنظيم"], correct: 1},
+      {q: "عند حدوث خلاف داخل الفريق، القائد الناجح:", opts: ["يستمع ويبحث عن حل", "يتجاهل الموقف", "يختار طرفًا", "يعاقب الجميع"], correct: 0}
+    ],
+    essays: [
+      "ما الصفات التي تراها ضرورية في القائد الناجح؟",
+      "احكي عن تجربة عملت فيها ضمن فريق، وما تعلمته منها."
+    ]
+  },
+
+  week8: { // التخطيط للمستقبل وتحقيق الأهداف
+    choices: [
+      {q: "أول خطوة في تحقيق الأهداف:", opts: ["تحديد الهدف بوضوح", "البدء العشوائي", "انتظار الظروف", "التفكير فقط"], correct: 0},
+      {q: "الهدف الذكي (SMART) يتميز بأنه:", opts: ["غامض وغير محدد", "محدد وقابل للقياس والتحقيق", "مستحيل التنفيذ", "بدون وقت محدد"], correct: 1},
+      {q: "من فوائد التخطيط للمستقبل:", opts: ["تقليل القلق وزيادة الوضوح", "ضياع الوقت", "زيادة التوتر", "إلغاء الطموح"], correct: 0},
+      {q: "لتحقيق هدفك تحتاج إلى:", opts: ["خطة وخطوات واضحة", "الحظ فقط", "انتظار الفرص", "المقارنة بالآخرين"], correct: 0},
+      {q: "من أسباب فشل تحقيق الأهداف:", opts: ["ضعف الالتزام والمتابعة", "وضوح الخطة", "التحفيز المستمر", "التنظيم"], correct: 0},
+      {q: "عند مواجهة عقبة في الطريق:", opts: ["أستسلم فورًا", "أعدّل خطتي وأكمل", "ألوم الآخرين", "أتوقف عن التخطيط"], correct: 1},
+      {q: "مراجعة الأهداف بانتظام تساعد على:", opts: ["تصحيح المسار وتحسين الأداء", "ضياع الوقت", "تقليل الحماس", "تكرار الأخطاء"], correct: 0},
+      {q: "النجاح المستمر يحتاج إلى:", opts: ["الالتزام والعزيمة", "الراحة فقط", "التخبط", "الحظ"], correct: 0}
+    ],
+    essays: [
+      "ما هدفك الشخصي للعام القادم؟ وكيف ستعمل لتحقيقه؟",
+      "احكي عن موقف خططت فيه لهدف ونجحت في الوصول إليه."
+    ]
+  }
+};
+
+/* ====== DOM عناصر ====== */
+const emailEl = document.getElementById('email');
+const whatsappEl = document.getElementById('whatsapp');
+const nameEl = document.getElementById('name');
+const codeEl = document.getElementById('code');
+const startBtn = document.getElementById('startBtn');
+const startPage = document.getElementById('startPage');
+const testPage = document.getElementById('testPage');
+const weekTitle = document.getElementById('weekTitle');
+const questionsContainer = document.getElementById('questionsContainer');
+const timerEl = document.getElementById('timer');
+const lockedOverlay = document.getElementById('lockedOverlay');
+const submitBtn = document.getElementById('submitBtn');
+const scorePreview = document.getElementById('scorePreview');
+
+let timerInterval = null;
+let timeLeft = TIMER_DURATION;
+let currentWeek = null;
+
+/* ====== تفعيل زر البدء لو البيانات والكود صحيح ====== */
+function checkStartButton(){
+  const hasData = emailEl.value.trim() !== "" && nameEl.value.trim() !== "" && whatsappEl.value.trim() !== "";
+  const week = weekCodes[String(codeEl.value).trim()];
+  startBtn.disabled = !(hasData && week);
+}
+[emailEl,whatsappEl,nameEl,codeEl].forEach(el => el.addEventListener('input', checkStartButton));
+
+/* ====== عند بدء الاختبار ====== */
+startBtn.addEventListener('click', ()=>{
+  const code = String(codeEl.value).trim();
+  currentWeek = weekCodes[code];
+  if(!currentWeek) return;
+  startPage.style.display = 'none';
+  testPage.style.display = 'block';
+  weekTitle.textContent = weekTitles[currentWeek];
+  renderQuestions(currentWeek);
+  startTimer();
+});
+
+/* ====== عرض الأسئلة ====== */
+function renderQuestions(week){
+  questionsContainer.innerHTML = '';
+  const data = allQuestions[week];
+  if(!data){ questionsContainer.textContent = "هذه الأسئلة ستُضاف قريبًا."; return; }
+
+  let qIndex = 1;
+  // اختيارات
+  data.choices.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'question';
+    const label = document.createElement('label');
+    label.innerText = `${qIndex++}. ${item.q}`;
+    div.appendChild(label);
+
+    const optsDiv = document.createElement('div');
+    optsDiv.className = 'options';
+    item.opts.forEach((opt, j) => {
+      const id = `wk-${week}-q${i}-o${j}`;
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = `q-${i}`;
+      radio.value = String(j);
+      radio.id = id;
+      radio.style.margin = '0 8px 0 0';
+      const lbl = document.createElement('label');
+      lbl.setAttribute('for', id);
+      lbl.style.cursor = 'pointer';
+      // place radio inside label for easier clicking
+      lbl.innerHTML = '';
+      lbl.appendChild(radio);
+      lbl.appendChild(document.createTextNode(opt));
+      optsDiv.appendChild(lbl);
+    });
+    div.appendChild(optsDiv);
+    questionsContainer.appendChild(div);
+  });
+
+  // مقاليّات
+  data.essays.forEach((ess) => {
+    const div = document.createElement('div');
+    div.className = 'question';
+    const label = document.createElement('label');
+    label.innerText = `${qIndex++}. ${ess}`;
+    const ta = document.createElement('textarea');
+    ta.placeholder = 'اكتب إجابتك هنا...';
+    div.appendChild(label);
+    div.appendChild(ta);
+    questionsContainer.appendChild(div);
+  });
+
+  // تفعيل التحقق من استكمال الأسئلة
+  questionsContainer.querySelectorAll('input, textarea').forEach(el => el.addEventListener('input', checkSubmitReady));
+  submitBtn.disabled = true;
+  scorePreview.style.display = 'none';
+}
+
+/* ====== تحقق من جاهزية زر الإرسال (كل الاختيارات محددة وكل المقالية مليانة) ====== */
+function checkSubmitReady(){
+  const data = allQuestions[currentWeek];
+  if(!data) return;
+  const totalChoices = data.choices.length;
+  const totalEssays = data.essays.length;
+  // كل choice لازم يكون فيه checked
+  let choicesAnswered = 0;
+  for(let i=0;i<totalChoices;i++){
+    const sel = questionsContainer.querySelector(`input[name="q-${i}"]:checked`);
+    if(sel) choicesAnswered++;
+  }
+  // كل textarea لازم مش فاضية
+  const textareas = questionsContainer.querySelectorAll('textarea');
+  let essaysFilled = 0;
+  textareas.forEach(t => { if(t.value.trim() !== "") essaysFilled++; });
+  const ready = (choicesAnswered === totalChoices) && (essaysFilled === totalEssays);
+  submitBtn.disabled = !ready;
+}
+
+/* ====== المؤقت ====== */
+function updateTimerUI(){
+  const m = String(Math.floor(timeLeft / 60)).padStart(2,'0');
+  const s = String(timeLeft % 60).padStart(2,'0');
+  timerEl.textContent = `الوقت المتبقي: ${m}:${s}`;
+}
+function startTimer(){
+  timeLeft = TIMER_DURATION;
+  timerEl.style.display = 'block';
+  updateTimerUI();
+  if(timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    updateTimerUI();
+    if(timeLeft <= 0){
+      clearInterval(timerInterval);
+      timerInterval = null;
+      lockTest();
+    }
+  },1000);
+}
+function lockTest(){
+  // تعطيل الحقول
+  testPage.querySelectorAll('input, textarea, button').forEach(el => el.disabled = true);
+  lockedOverlay.style.display = 'flex';
+  lockedOverlay.setAttribute('aria-hidden','false');
+  // عرض الدرجة الجزئية إن وُجدت
+  try{ computeScorePreview(); }catch(e){}
+}
+
+/* ====== حساب النتيجة وإظهارها قبل الإرسال (معاينة) ====== */
+function computeScorePreview(){
+  const data = allQuestions[currentWeek];
+  if(!data) return;
+  let correct = 0;
+  data.choices.forEach((q, idx) => {
+    const sel = questionsContainer.querySelector(`input[name="q-${idx}"]:checked`);
+    if(sel && Number(sel.value) === q.correct) correct++;
+  });
+  const total = data.choices.length;
+  scorePreview.style.display = 'block';
+  scorePreview.textContent = `النتيجة الحالية (من الاختياري): ${correct} / ${total}`;
+  return {correct, total};
+}
+
+/* ====== عند الضغط على إرسال: نجهز نص الرسالة ونفتح واتساب مع المحتوى + نعرض الدرجة ====== */
+submitBtn.addEventListener('click', ()=>{
+  // احسب الدرجة
+  const data = allQuestions[currentWeek];
+  if(!data) return;
+  let correct = 0;
+  const parts = [];
+  parts.push(`اسم المتدرب: ${nameEl.value.trim()}`);
+  parts.push(`الإيميل: ${emailEl.value.trim()}`);
+  parts.push(`الواتساب: ${whatsappEl.value.trim()}`);
+  parts.push(`كود الأسبوع: ${codeEl.value.trim()}`);
+  parts.push(`الأسبوع: ${weekTitles[currentWeek]}`);
+  parts.push('--- إجابات الاختياري ---');
+
+  data.choices.forEach((q, idx) => {
+    const sel = questionsContainer.querySelector(`input[name="q-${idx}"]:checked`);
+    const ansText = sel ? sel.parentElement.textContent.trim() : "(لم يجب)";
+    const chosenIndex = sel ? Number(sel.value) : null;
+    const isCorrect = chosenIndex !== null && chosenIndex === q.correct;
+    if(isCorrect) correct++;
+    parts.push(`${idx+1}. ${q.q} ➜ ${ansText} ${isCorrect ? '✅' : '❌'}`);
+  });
+
+  parts.push('--- إجابات المقالية ---');
+  // المقالية: نحصل على النصوص بالترتيب
+  const textareas = questionsContainer.querySelectorAll('textarea');
+  let essayIndex = 1;
+  textareas.forEach(ta => {
+    const qLabel = ta.previousElementSibling ? ta.previousElementSibling.textContent.trim() : `مقالي ${essayIndex}`;
+    parts.push(`${data.choices.length + essayIndex}. ${qLabel} ➜ ${ta.value.trim() || "(لم يُجب)"}`);
+    essayIndex++;
+  });
+
+  parts.push('--- ملخص ---');
+  parts.push(`الدرجات (اختياري): ${correct} من ${data.choices.length}`);
+
+  // عرض معاينة الدرجة أعلى الزر
+  scorePreview.style.display = 'block';
+  scorePreview.textContent = `النتيجة (من الاختياري): ${correct} / ${data.choices.length}`;
+
+  // فتح واتساب بالرسالة المشفرة
+  const msg = encodeURIComponent(parts.join('\n'));
+  window.open(`https://wa.me/${SUPPORT_WHATSAPP}?text=${msg}`, '_blank');
+
+  // بعد الإرسال، نُعطّل الحقول لمنع الإرسال المكرر (اختياري)
+  testPage.querySelectorAll('input, textarea, button').forEach(el => el.disabled = true);
+});
+
+/* ====== عند تحميل الصفحة: تهيئة ====== */
+window.addEventListener('load', ()=>{
+  // اخفاء overlay ومربع النتيجة
+  lockedOverlay.style.display = 'none';
+  scorePreview.style.display = 'none';
+  checkStartButton();
+});
+</script>
+</body>
+</html>
